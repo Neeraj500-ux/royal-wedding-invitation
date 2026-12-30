@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { motion, useReducedMotion, useMotionValue, useSpring } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion, useMotionValue, useSpring, useScroll, useTransform, useMotionTemplate } from 'framer-motion';
 import { CalendarPlus, Check } from 'lucide-react';
 import details from '../data/weddingDetails';
 import { reveal } from '../animations/reveal';
@@ -54,9 +54,14 @@ function Countdown() {
     <div className="std-count" role="timer" aria-label={units[0][1] + ' days to go'}>
       {units.map(([label, value]) => (
         <div key={label} aria-hidden="true">
-          <motion.strong key={value} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
-            {String(value).padStart(2, '0')}
-          </motion.strong>
+          <strong>
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.span key={value} initial={{ y: '-100%', opacity: 0 }} animate={{ y: 0, opacity: 1 }}
+                exit={{ y: '100%', opacity: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+                {String(value).padStart(2, '0')}
+              </motion.span>
+            </AnimatePresence>
+          </strong>
           <small>{label}</small>
         </div>
       ))}
@@ -92,12 +97,22 @@ export default function SaveTheDate() {
   const tiltY = useMotionValue(0);
   const rotateX = useSpring(tiltX, { stiffness: 140, damping: 18 });
   const rotateY = useSpring(tiltY, { stiffness: 140, damping: 18 });
+  const glareX = useMotionValue(50);
+  const glareY = useMotionValue(10);
+  const glare = useMotionTemplate`radial-gradient(260px circle at ${glareX}% ${glareY}%, rgba(255,226,160,.35), transparent 70%)`;
+  const section = useRef(null);
+  const { scrollYProgress } = useScroll({ target: section, offset: ['start end', 'end start'] });
+  const drift = useTransform(scrollYProgress, [0, 1], ['-4%', '4%']);
 
   function tilt(event) {
     if (reduced || event.pointerType !== 'mouse') return;
     const box = event.currentTarget.getBoundingClientRect();
-    tiltY.set(((event.clientX - box.left) / box.width - 0.5) * 6);
-    tiltX.set(((event.clientY - box.top) / box.height - 0.5) * -6);
+    const x = (event.clientX - box.left) / box.width;
+    const y = (event.clientY - box.top) / box.height;
+    glareX.set(x * 100);
+    glareY.set(y * 100);
+    tiltY.set((x - 0.5) * 6);
+    tiltX.set((y - 0.5) * -6);
   }
 
   function download() {
@@ -111,26 +126,29 @@ export default function SaveTheDate() {
   }
 
   return (
-    <section id="date" className="date-spread spread" aria-labelledby="date-title">
+    <section ref={section} id="date" className="date-spread spread" aria-labelledby="date-title">
       <style>{css}</style>
       <div className="date-photo">
-        <motion.img src="images/mandap.webp" alt="A flower-covered mandap overlooking the hills"
-          loading="lazy" initial={reduced ? false : { scale: 1.1 }} whileInView={{ scale: 1 }}
-          viewport={{ once: true }} transition={{ duration: 2.4, ease: 'easeOut' }} />
+        <motion.div className="std-parallax" style={{ y: reduced ? 0 : drift }}>
+          <motion.img src="images/mandap.webp" alt="A flower-covered mandap overlooking the hills"
+            loading="lazy" initial={reduced ? false : { scale: 1.18 }} whileInView={{ scale: 1 }}
+            viewport={{ once: true }} transition={{ duration: 3.2, ease: [0.22, 1, 0.36, 1] }} />
+        </motion.div>
       </div>
       <motion.div className="date-content" {...reveal}>
         {!reduced && (
           <div className="std-sky" aria-hidden="true">
-            {Array.from({ length: 18 }, (_, i) => (
-              <i key={i} style={{ left: (i * 37) % 97 + '%', top: (i * 53) % 93 + '%',
-                animationDelay: -(i * 0.7) + 's', animationDuration: 4 + (i % 5) + 's' }}>✦</i>
+            {Array.from({ length: 12 }, (_, i) => (
+              <i key={i} style={{ left: (i * 37 + 3) % 94 + '%', animationDelay: -(i * 1.9) + 's',
+                animationDuration: 12 + (i % 5) * 2 + 's', '--size': 7 + (i % 3) * 3 + 'px' }} />
             ))}
           </div>
         )}
         <h2 id="date-title">Save the <em>date</em></h2>
 
         <motion.div className="std-card" style={{ rotateX, rotateY, transformPerspective: 1100 }}
-          onPointerMove={tilt} onPointerLeave={() => { tiltX.set(0); tiltY.set(0); }}>
+          onPointerMove={tilt} onPointerLeave={() => { tiltX.set(0); tiltY.set(0); glareX.set(50); glareY.set(10); }}>
+          {!reduced && <motion.span className="std-glare" aria-hidden="true" style={{ background: glare }} />}
           <div className="std-seal"><Monogram /></div>
           <h3><span className="script">{first.toLocaleString('en', { month: 'long' })}</span><span>{year}</span></h3>
           <motion.div className="std-grid" variants={gridVariants}
@@ -143,7 +161,7 @@ export default function SaveTheDate() {
                 <motion.button type="button" className="std-day" onClick={() => setLove(n => n + 1)}
                   aria-label={'Wedding day, ' + wedding.toDateString() + '. Celebrate'}
                   initial={reduced ? false : 'away'} whileInView={reduced ? undefined : 'land'}
-                  viewport={{ amount: 1 }}>
+                  viewport={{ once: true, amount: 1 }}>
                   <span className="std-ring" /><span className="std-ring std-ring-late" />
                   <motion.span className="std-heart" aria-hidden="true" variants={{
                     away: { x: -130, y: -170, scale: 0.4, rotate: -35, opacity: 0, transition: { duration: 0 } },
@@ -182,19 +200,24 @@ export default function SaveTheDate() {
 }
 
 const css = `
-.date-spread { --plum: #632346; --rose: #a83261; --gold: #b8903f; }
-.date-spread .date-content { position: relative; display: flex; flex-direction: column; align-items: center; padding: clamp(40px, 6vw, 72px) clamp(14px, 4vw, 40px); box-sizing: border-box; }
+.date-spread { --plum: #632346; --rose: #a83261; --gold: #b8903f; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; min-height: 100svh; overflow: hidden; overflow: clip; }
+.date-spread > div { min-width: 0; }
+.date-spread .date-content { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: clamp(32px, 5vw, 64px) clamp(14px, 4vw, 40px); box-sizing: border-box; background: radial-gradient(ellipse at 50% 35%, #fffaf5, #f8e9e8); }
 .date-content > :not(.std-sky) { position: relative; }
+.date-spread h2 { margin: 0; text-align: center; font-size: clamp(2rem, 4.2vw, 3.5rem); line-height: 1.1; color: var(--plum); text-wrap: balance; }
 .std-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.std-sky i { position: absolute; color: var(--gold); font-style: normal; font-size: 11px; opacity: 0; animation: std-twinkle ease-in-out infinite; }
+.std-sky i { position: absolute; top: 0; height: 100%; width: var(--size); animation: std-fall linear infinite; }
+.std-sky i::before { content: ''; position: absolute; top: -20px; width: var(--size); height: calc(var(--size) * 1.35); border-radius: 100% 0 100% 0; background: linear-gradient(135deg, #f6c9d3, #c65a7e); opacity: .5; animation: std-flutter 3.5s ease-in-out infinite alternate; }
 
-.std-card { width: min(100%, 420px); box-sizing: border-box; margin-top: 44px; padding: 52px clamp(12px, 4vw, 30px) 24px; text-align: center; color: var(--plum);
+.std-card { width: min(100%, 420px); box-sizing: border-box; margin-top: 48px; padding: 50px clamp(10px, 3vw, 30px) 22px; text-align: center; color: var(--plum);
   border: 1px solid transparent; border-radius: 210px 210px 22px 22px;
   background: linear-gradient(175deg, #fffdfb, #fdf1f1) padding-box, linear-gradient(160deg, #e8cf8f, #a87d2f 45%, #f1dfae 70%, #b8903f) border-box;
   box-shadow: 0 34px 60px -34px rgba(99, 35, 70, .55); }
 .std-card::before { content: ''; position: absolute; inset: 8px; border: 1px solid rgba(184, 144, 63, .45); border-radius: 200px 200px 15px 15px; pointer-events: none; }
+.std-glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
 .std-seal { position: absolute; top: -34px; left: 50%; translate: -50% 0; width: 68px; height: 68px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #fffaf6; border: 1px solid var(--gold); box-shadow: 0 0 0 5px rgba(232, 207, 143, .3); }
 .std-seal > * { max-width: 80%; max-height: 80%; }
+.std-seal::after { content: ''; position: absolute; inset: 0; max-width: none; max-height: none; border-radius: 50%; background: conic-gradient(transparent 65%, rgba(232, 207, 143, .75), transparent); mix-blend-mode: multiply; animation: std-halo 5s linear infinite; }
 .std-card h3 { display: flex; flex-direction: column; align-items: center; margin: 0 0 18px; font-weight: 400; }
 .std-card h3 .script { font-size: clamp(2.6rem, 11vw, 3.6rem); line-height: 1.15; }
 .std-card h3 span + span { font-size: 1.05rem; letter-spacing: .25em; color: var(--gold); }
@@ -202,33 +225,59 @@ const css = `
 .std-grid { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; place-items: center; font-variant-numeric: lining-nums tabular-nums; }
 .std-grid b { width: 100%; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid rgba(184, 144, 63, .35); font-size: .78rem; font-weight: 600; color: var(--rose); }
 .std-grid > span { display: grid; place-items: center; height: 40px; font-size: clamp(.95rem, 3.8vw, 1.15rem); }
-.std-day { position: relative; display: grid; place-items: center; width: clamp(40px, 12vw, 52px); aspect-ratio: 1; padding: 0; border: 0; background: none; font: inherit; color: #632346; cursor: pointer; }
+.std-grid > .std-special { position: relative; z-index: 2; }
+.std-day { position: relative; display: grid; place-items: center; width: clamp(34px, 11vw, 52px); aspect-ratio: 1; padding: 0; border: 0; background: none; font: inherit; color: var(--plum); cursor: pointer; }
 .std-day:focus-visible { outline: 2px solid var(--gold); border-radius: 50%; }
 .std-day svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: std-beat 2.4s ease-in-out 2.5s infinite; }
 .std-heart { position: absolute; inset: 0; pointer-events: none; }
-.std-grid > .std-special { position: relative; z-index: 2; }
 .std-fill { fill: var(--plum); filter: drop-shadow(0 4px 6px rgba(99, 35, 70, .4)); }
 .std-line { fill: none; stroke: #e8cf8f; stroke-width: 1.8; }
 .std-num { position: relative; font-weight: 700; }
-.date-spread .date-photo { position: relative; overflow: hidden; align-self: stretch; height: auto; min-height: 100%; }
-.date-spread .date-photo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: center; }
 .std-ring { position: absolute; inset: 4px; border: 1px solid var(--rose); border-radius: 50%; opacity: 0; animation: std-ripple 2.4s ease-out 2.5s infinite; }
 .std-ring-late { animation-delay: 3.7s; }
 .std-card time { display: block; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(184, 144, 63, .35); font-style: italic; font-size: 1.2rem; }
 
-.std-count { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 420px); margin: 26px 0; text-align: center; color: var(--plum); border-block: 1px solid rgba(184, 144, 63, .55); }
-.std-count div { padding: 14px 2px; overflow: hidden; }
+.date-spread .date-photo { position: relative; overflow: hidden; align-self: stretch; height: auto; min-height: 100%; }
+.date-spread .std-parallax { position: absolute; inset: -5% 0; }
+.date-spread .date-photo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+
+.std-count { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 420px); margin: 24px 0; text-align: center; color: var(--plum); border-block: 1px solid rgba(184, 144, 63, .55); }
+.std-count div { padding: 12px 2px; }
 .std-count div + div { border-left: 1px solid rgba(184, 144, 63, .3); }
-.std-count strong { display: block; font-size: clamp(1.5rem, 7vw, 2.2rem); font-weight: 500; font-variant-numeric: lining-nums tabular-nums; }
+.std-count strong { position: relative; display: block; overflow: hidden; line-height: 1.25; font-size: clamp(1.5rem, 7vw, 2.2rem); font-weight: 500; font-variant-numeric: lining-nums tabular-nums; }
+.std-count strong > span { display: block; }
 .std-count small { font-size: .78rem; opacity: .75; }
 .std-note { text-align: center; font-size: 1.4rem; color: var(--plum); }
-.date-spread .std-button { position: relative; min-height: 50px; justify-content: center; box-shadow: 0 0 0 4px rgba(232, 207, 143, .35), 0 14px 28px -14px var(--plum); }
+.date-spread .std-button { position: relative; min-height: 50px; justify-content: center; color: #fff; background: linear-gradient(110deg, var(--plum) 40%, var(--rose) 50%, var(--plum) 60%) 100% 0 / 280% 100%; animation: std-sheen 5s ease-in-out infinite; box-shadow: 0 0 0 4px rgba(232, 207, 143, .35), 0 14px 28px -14px var(--plum); }
 .std-burst { position: absolute; left: 50%; top: 50%; pointer-events: none; z-index: 3; }
 .std-burst i { position: absolute; margin: -7px; color: #c9a24a; font-style: normal; font-size: 13px; line-height: 1; }
-@keyframes std-twinkle { 50% { opacity: .65; transform: translateY(-14px) rotate(90deg); } }
+
+@keyframes std-fall { to { transform: translate3d(24px, 105%, 0); } }
+@keyframes std-flutter { from { transform: translateX(-12px) rotate(-30deg); } to { transform: translateX(14px) rotate(60deg) rotateY(65deg); } }
+@keyframes std-halo { to { transform: rotate(360deg); } }
+@keyframes std-sheen { 0%, 55% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 @keyframes std-beat { 0%, 40%, 100% { transform: scale(1); } 10%, 30% { transform: scale(1.12); } }
 @keyframes std-ripple { from { opacity: .8; transform: scale(.7); } to { opacity: 0; transform: scale(1.5); } }
-@media (max-width: 800px) { .date-spread .date-photo { min-height: 0; aspect-ratio: 4 / 5; max-height: 70svh; width: 100%; } }
+
+@media (max-width: 800px) {
+  .date-spread { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .date-spread .date-photo { min-height: 0; aspect-ratio: 4 / 5; max-height: 70svh; width: 100%; }
+}
 @media (max-width: 600px) { .date-spread .std-button { width: min(100%, 320px); } }
-@media (prefers-reduced-motion: reduce) { .std-day svg, .std-ring { animation: none; } }
+@media (min-width: 801px) and (max-height: 900px) {
+  .date-spread .date-content { padding-block: 20px; }
+  .date-spread h2 { font-size: 2.2rem; }
+  .std-card { margin-top: 42px; padding-top: 38px; padding-bottom: 14px; }
+  .std-card h3 { flex-direction: row; justify-content: center; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+  .std-card h3 .script { font-size: 2.4rem; }
+  .std-grid { row-gap: 0; }
+  .std-grid b { padding-bottom: 5px; margin-bottom: 2px; }
+  .std-grid > span { height: 34px; font-size: 1rem; }
+  .std-grid .std-day { width: 40px; }
+  .std-card time { margin-top: 8px; padding-top: 8px; font-size: 1rem; }
+  .std-count { margin: 14px 0; }
+  .std-count div { padding-block: 5px; }
+  .std-count strong { font-size: 1.6rem; }
+}
+@media (prefers-reduced-motion: reduce) { .std-day svg, .std-ring, .std-seal::after, .date-spread .std-button { animation: none; } }
 `;
