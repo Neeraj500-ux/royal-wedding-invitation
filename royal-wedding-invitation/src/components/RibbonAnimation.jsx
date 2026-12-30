@@ -1,28 +1,68 @@
-import {useRef,useEffect} from 'react';import gsap from 'gsap';
-export default function RibbonAnimation({onStart,onDone}){
- const root=useRef(),busy=useRef(false),startY=useRef(null),tl=useRef();
- useEffect(()=>()=>tl.current?.kill(),[]);
- const untie=()=>{if(busy.current)return;busy.current=true;onStart();
-  const q=gsap.utils.selector(root);
-  tl.current=gsap.timeline({onComplete:onDone,defaults:{ease:'power2.inOut'}})
-  .to(q('.pearl'),{y:35,duration:.3})
-  .to(q('.loopL'),{attr:{d:'M200 100C170 98 130 112 100 120C130 130 170 108 200 100'},duration:.8})
-  .to(q('.loopR'),{attr:{d:'M200 100C230 98 270 112 300 120C270 130 230 108 200 100'},duration:.8},'<.15')
-  .to(q('.tailL'),{attr:{d:'M195 102C150 150 160 200 90 260'},duration:.8},'<')
-  .to(q('.tailR'),{attr:{d:'M205 102C260 140 230 210 320 260'},duration:.8},'<')
-  .to(q('.knot'),{scale:0,transformOrigin:'center',duration:.3})
-  .to(q('.left'),{x:-430,y:90,rotation:-12,duration:.9},'split')
-  .to(q('.right'),{x:430,y:90,rotation:12,duration:.9},'split')
-  .to(q('.pearl'),{y:500,rotation:30,opacity:0,duration:.9},'split');};
- const path=(c,d,w=20)=><path className={c} d={d} fill="none" stroke="url(#satin)" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"/>;
- return <div ref={root} role="button" tabIndex={0} aria-label="Untie the ribbon to open the invitation" className="absolute inset-x-0 top-[42%] touch-none cursor-grab"
-  onKeyDown={e=>(e.key==='Enter'||e.key===' ')&&untie()} onClick={untie}
-  onPointerDown={e=>{startY.current=e.clientY;e.currentTarget.setPointerCapture(e.pointerId)}}
-  onPointerMove={e=>startY.current!==null&&Math.abs(e.clientY-startY.current)>25&&untie()} onPointerUp={()=>startY.current=null}>
-  <svg viewBox="0 0 400 290" className="w-full overflow-visible drop-shadow-xl">
-   <defs><linearGradient id="satin" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="60" y2="140" spreadMethod="reflect"><stop stopColor="#4a123d"/><stop offset=".6" stopColor="#8d3b78"/><stop offset="1" stopColor="#c678af"/></linearGradient></defs>
-   <g className="left">{path('', 'M-20 100H200',24)}{path('tailL','M195 102C180 140 165 165 145 200')}{path('loopL','M200 100C150 30 80 45 90 100C100 160 160 125 200 100')}</g>
-   <g className="right">{path('', 'M200 100H420',24)}{path('tailR','M205 102C220 140 235 165 255 200')}{path('loopR','M200 100C250 30 320 45 310 100C300 160 240 125 200 100')}</g>
-   <rect className="knot" x="182" y="83" width="36" height="34" rx="12" fill="url(#satin)"/>
-   <g className="pearl"><g className="swing"><path d="M200 112V170" stroke="#b58a36" strokeWidth="3"/><path d="M188 185Q200 155 212 185Z" fill="#c9a04c"/><circle cx="200" cy="194" r="11" fill="#fff6ee" stroke="#c9a04c" strokeWidth="3"/></g></g>
-  </svg><p className="text-center italic text-lg animate-pulse">Pull the pearl</p></div>}
+import { memo, useRef } from 'react';
+import { ChevronDown } from 'lucide-react';
+
+// Place each pearl on the strand's curve so the highlights stay round as the page resizes.
+const PearlStrands = memo(function PearlStrands() {
+  return (
+    <>
+      {[0, 1].map(side => (
+        <div className="strand" key={side}>
+          <span className="satin" />
+          {[0, 1].map(row => (
+            <span className={'drape row-' + row} key={row}>
+              {Array.from({ length: row ? 72 : 91 }, (_, i) => {
+                const t = i / (row ? 71 : 90);
+                return <i key={i} style={{ left: t * 100 + '%', top: 400 * t * (1 - t) + '%' }} />;
+              })}
+            </span>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+});
+
+export default function RibbonAnimation({ onOpen }) {
+  const start = useRef(null);
+
+  function pull(event) {
+    if (start.current == null) return;
+    const distance = Math.max(0, event.clientY - start.current);
+    event.currentTarget.style.setProperty('--pull', 1 + Math.min(distance, 34) * 0.005);
+    if (distance > 34) {
+      reset(event);
+      onOpen();
+    }
+  }
+
+  function reset(event) {
+    start.current = null;
+    event.currentTarget.style.removeProperty('--pull');
+  }
+
+  return (
+    <div className="ribbon">
+      <div aria-hidden="true"><PearlStrands /></div>
+      <button type="button" className="pearl-pull" aria-label="Pull the pearl to open the invitation"
+        onClick={onOpen} onPointerDown={event => {
+          start.current = event.clientY;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={pull} onPointerCancel={reset} onPointerUp={reset}>
+        <span className="bow" aria-hidden="true">
+          <span className="tails" />
+          <span className="loop left" />
+          <span className="loop right" />
+          <span className="charm">
+            <img src="images/charm.webp" alt="" draggable="false" />
+          </span>
+          <span className="knot" />
+        </span>
+        <span className="pull-label">
+          Pull the pearl
+          <ChevronDown size={23} strokeWidth={1.35} aria-hidden="true" />
+        </span>
+      </button>
+    </div>
+  );
+}
