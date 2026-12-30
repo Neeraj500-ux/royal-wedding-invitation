@@ -1,0 +1,1 @@
+export default ()=><div className="absolute inset-0 overflow-hidden pointer-events-none">{Array.from({length:12},(_,i)=><i key={i} className="petal" style={{left:`${(i*37)%100}%`,animationDuration:`${7+i%5}s`,animationDelay:`-${i}s`}}/>)}</div>;

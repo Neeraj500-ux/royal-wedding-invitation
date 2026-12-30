@@ -1,0 +1,12 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{background:#4b2a4a;color:#4f1e45;font-family:'Cormorant Garamond',serif;overflow-x:hidden}
+.script{font-family:'Great Vibes',cursive}
+.col{max-width:430px;margin:0 auto}
+.paper{background-color:#e6cbe6;background-image:repeating-linear-gradient(0deg,#ffffff14 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#6a2c6010 0 1px,transparent 1px 4px),radial-gradient(#fff6,transparent 70%)}
+.screen{position:fixed;inset:0;margin:0 auto;max-width:430px;height:100dvh;overflow:hidden}
+.curtain{background:repeating-linear-gradient(90deg,#b98fc4 0,#ead3ee 24px,#c9a2d2 46px,#a97db6 60px);border-bottom:18px double #c49a45;box-shadow:0 14px 28px #3006;transform-origin:top}
+.petal{position:absolute;top:-20px;width:10px;height:14px;background:#d98ab8;border-radius:80% 0;animation:fall linear infinite;pointer-events:none}
+@keyframes fall{to{transform:translate(60px,110vh) rotate(540deg)}}
+.swing{transform-origin:top center;animation:swing 3s ease-in-out infinite alternate}
+@keyframes swing{from{rotate:-6deg}to{rotate:6deg}}
+@media(prefers-reduced-motion:reduce){.petal{display:none}.swing{animation:none}}
