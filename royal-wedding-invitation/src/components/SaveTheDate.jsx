@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { motion, useReducedMotion, useMotionValue, useSpring } from 'framer-motion';
 import { CalendarPlus, Check } from 'lucide-react';
 import details from '../data/weddingDetails';
 import { reveal } from '../animations/reveal';
@@ -12,6 +12,9 @@ const cells = [
   ...Array(first.getDay()).fill(''),
   ...Array.from({ length: new Date(year, month, 0).getDate() }, (_, i) => i + 1),
 ];
+const gridVariants = { show: { transition: { staggerChildren: 0.018, delayChildren: 0.2 } } };
+const cellVariants = { hide: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } };
+const HEART = 'M22 39C-13 13 8 -1 22 12C35 -1 57 13 22 39Z';
 
 function calendarFile() {
   const stamp = date => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -29,9 +32,73 @@ function calendarFile() {
   return URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }));
 }
 
+function Countdown() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const left = wedding.getTime() - now;
+  if (left <= 0) {
+    const today = new Date(now).toDateString() === wedding.toDateString();
+    return <p className="std-note">{today ? 'Today is the day' : 'Happily married'}</p>;
+  }
+  const units = [
+    ['Days', Math.floor(left / 864e5)],
+    ['Hours', Math.floor(left / 36e5) % 24],
+    ['Minutes', Math.floor(left / 6e4) % 60],
+    ['Seconds', Math.floor(left / 1000) % 60],
+  ];
+  return (
+    <div className="std-count" role="timer" aria-label={units[0][1] + ' days to go'}>
+      {units.map(([label, value]) => (
+        <div key={label} aria-hidden="true">
+          <motion.strong key={value} initial={{ y: -10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+            {String(value).padStart(2, '0')}
+          </motion.strong>
+          <small>{label}</small>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// A ring of gold sparks; remounting it (new key) replays the burst.
+function Burst() {
+  return (
+    <span className="std-burst" aria-hidden="true">
+      {Array.from({ length: 16 }, (_, i) => {
+        const angle = (i / 16) * Math.PI * 2;
+        const distance = 46 + (i % 3) * 18;
+        return (
+          <motion.i key={i} initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+            animate={{ x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, opacity: 0, scale: 0.3 }}
+            transition={{ duration: 0.9, ease: 'easeOut' }}>
+            {i % 2 ? '✦' : '♥'}
+          </motion.i>
+        );
+      })}
+    </span>
+  );
+}
+
 export default function SaveTheDate() {
   const [saved, setSaved] = useState(false);
+  const [burst, setBurst] = useState(0);
+  const [love, setLove] = useState(0);
   const reduced = useReducedMotion();
+  const tiltX = useMotionValue(0);
+  const tiltY = useMotionValue(0);
+  const rotateX = useSpring(tiltX, { stiffness: 140, damping: 18 });
+  const rotateY = useSpring(tiltY, { stiffness: 140, damping: 18 });
+
+  function tilt(event) {
+    if (reduced || event.pointerType !== 'mouse') return;
+    const box = event.currentTarget.getBoundingClientRect();
+    tiltY.set(((event.clientX - box.left) / box.width - 0.5) * 6);
+    tiltX.set(((event.clientY - box.top) / box.height - 0.5) * -6);
+  }
 
   function download() {
     const link = document.createElement('a');
@@ -39,51 +106,129 @@ export default function SaveTheDate() {
     link.download = 'wedding.ics';
     link.click();
     setSaved(true);
+    setBurst(n => n + 1);
     setTimeout(() => URL.revokeObjectURL(link.href), 3000);
   }
 
   return (
     <section id="date" className="date-spread spread" aria-labelledby="date-title">
+      <style>{css}</style>
       <div className="date-photo">
         <motion.img src="images/mandap.webp" alt="A flower-covered mandap overlooking the hills"
-          loading="lazy" initial={{ scale: 1.08 }} whileInView={{ scale: 1 }}
-          viewport={{ once: true }} transition={{ duration: 2, ease: 'easeOut' }} />
+          loading="lazy" initial={reduced ? false : { scale: 1.1 }} whileInView={{ scale: 1 }}
+          viewport={{ once: true }} transition={{ duration: 2.4, ease: 'easeOut' }} />
       </div>
       <motion.div className="date-content" {...reveal}>
-        <h2 id="date-title">Save the <em>date</em></h2>
-        <div className="calendar">
-          <motion.div className="calendar-seal"
-            initial={{ rotateY: -90 }} whileInView={{ rotateY: 0 }}
-            viewport={{ once: true }} transition={{ delay: 0.25, duration: 0.85 }}>
-            <Monogram />
-          </motion.div>
-          <h3><span className="script">{first.toLocaleString('en', { month: 'long' })}</span> {year}</h3>
-          <div className="calendar-grid" aria-hidden="true">
-            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => <b key={d}>{d}</b>)}
-            {cells.map((number, index) => (
-              <span key={index} className={number === day ? 'wedding-day' : ''}>
-                {number}
-                {number === day && (
-                  <motion.svg viewBox="0 0 44 44"
-                    whileInView={{ scale: [1, 1.18, 1] }} viewport={{ once: true }}
-                    transition={{ delay: 1.5, duration: 0.6 }}>
-                    <motion.path d="M22 39C-13 13 8 -1 22 12C35 -1 57 13 22 39Z" fill="none"
-                      stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"
-                      initial={reduced ? false : { pathLength: 0 }} whileInView={{ pathLength: 1 }}
-                      viewport={{ once: true }} transition={{ delay: 0.5, duration: 1.35, ease: 'easeInOut' }} />
-                  </motion.svg>
-                )}
-              </span>
+        {!reduced && (
+          <div className="std-sky" aria-hidden="true">
+            {Array.from({ length: 18 }, (_, i) => (
+              <i key={i} style={{ left: (i * 37) % 97 + '%', top: (i * 53) % 93 + '%',
+                animationDelay: -(i * 0.7) + 's', animationDuration: 4 + (i % 5) + 's' }}>✦</i>
             ))}
           </div>
+        )}
+        <h2 id="date-title">Save the <em>date</em></h2>
+
+        <motion.div className="std-card" style={{ rotateX, rotateY, transformPerspective: 1100 }}
+          onPointerMove={tilt} onPointerLeave={() => { tiltX.set(0); tiltY.set(0); }}>
+          <div className="std-seal"><Monogram /></div>
+          <h3><span className="script">{first.toLocaleString('en', { month: 'long' })}</span><span>{year}</span></h3>
+          <motion.div className="std-grid" variants={gridVariants}
+            initial={reduced ? false : 'hide'} whileInView="show" viewport={{ once: true, amount: 0.3 }}>
+            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => <b key={d} aria-hidden="true">{d}</b>)}
+            {cells.map((number, index) => number !== day ? (
+              <motion.span key={index} variants={cellVariants} aria-hidden="true">{number}</motion.span>
+            ) : (
+              <motion.span key={index} className="std-special" variants={cellVariants}>
+                <motion.button type="button" className="std-day" onClick={() => setLove(n => n + 1)}
+                  aria-label={'Wedding day, ' + wedding.toDateString() + '. Celebrate'}
+                  initial={reduced ? false : 'away'} whileInView={reduced ? undefined : 'land'}
+                  viewport={{ amount: 1 }}>
+                  <span className="std-ring" /><span className="std-ring std-ring-late" />
+                  <motion.span className="std-heart" aria-hidden="true" variants={{
+                    away: { x: -130, y: -170, scale: 0.4, rotate: -35, opacity: 0, transition: { duration: 0 } },
+                    land: { x: [-130, 70, -18, 0], y: [-170, -100, -35, 0], scale: [0.4, 1.5, 1.25, 1],
+                      rotate: [-35, 18, -8, 0], opacity: [0, 1, 1, 1],
+                      transition: { duration: 2, delay: 0.5, ease: 'easeInOut' } },
+                  }}>
+                    <svg viewBox="0 0 44 44">
+                      <path className="std-fill" d={HEART} />
+                      <path className="std-line" d={HEART} />
+                    </svg>
+                  </motion.span>
+                  <motion.span className="std-num" variants={{
+                    away: { color: '#632346', transition: { duration: 0 } },
+                    land: { color: '#ffffff', transition: { delay: 2.3, duration: 0.3 } },
+                  }}>{number}</motion.span>
+                  {love > 0 && !reduced && <Burst key={love} />}
+                </motion.button>
+              </motion.span>
+            ))}
+          </motion.div>
           <time dateTime={details.date}>
             {wedding.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
           </time>
-        </div>
-        <button className="primary" onClick={download} aria-live="polite">
+        </motion.div>
+
+        <Countdown />
+        <motion.button type="button" className="primary std-button" onClick={download} aria-live="polite"
+          whileHover={reduced ? {} : { y: -3 }} whileTap={{ scale: 0.96 }}>
           {saved ? <><Check size={17} /> Download again</> : <><CalendarPlus size={17} /> Add to calendar</>}
-        </button>
+          {burst > 0 && !reduced && <Burst key={burst} />}
+        </motion.button>
       </motion.div>
     </section>
   );
 }
+
+const css = `
+.date-spread { --plum: #632346; --rose: #a83261; --gold: #b8903f; }
+.date-spread .date-content { position: relative; display: flex; flex-direction: column; align-items: center; padding: clamp(40px, 6vw, 72px) clamp(14px, 4vw, 40px); box-sizing: border-box; }
+.date-content > :not(.std-sky) { position: relative; }
+.std-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.std-sky i { position: absolute; color: var(--gold); font-style: normal; font-size: 11px; opacity: 0; animation: std-twinkle ease-in-out infinite; }
+
+.std-card { width: min(100%, 420px); box-sizing: border-box; margin-top: 44px; padding: 52px clamp(12px, 4vw, 30px) 24px; text-align: center; color: var(--plum);
+  border: 1px solid transparent; border-radius: 210px 210px 22px 22px;
+  background: linear-gradient(175deg, #fffdfb, #fdf1f1) padding-box, linear-gradient(160deg, #e8cf8f, #a87d2f 45%, #f1dfae 70%, #b8903f) border-box;
+  box-shadow: 0 34px 60px -34px rgba(99, 35, 70, .55); }
+.std-card::before { content: ''; position: absolute; inset: 8px; border: 1px solid rgba(184, 144, 63, .45); border-radius: 200px 200px 15px 15px; pointer-events: none; }
+.std-seal { position: absolute; top: -34px; left: 50%; translate: -50% 0; width: 68px; height: 68px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #fffaf6; border: 1px solid var(--gold); box-shadow: 0 0 0 5px rgba(232, 207, 143, .3); }
+.std-seal > * { max-width: 80%; max-height: 80%; }
+.std-card h3 { display: flex; flex-direction: column; align-items: center; margin: 0 0 18px; font-weight: 400; }
+.std-card h3 .script { font-size: clamp(2.6rem, 11vw, 3.6rem); line-height: 1.15; }
+.std-card h3 span + span { font-size: 1.05rem; letter-spacing: .25em; color: var(--gold); }
+
+.std-grid { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; place-items: center; font-variant-numeric: lining-nums tabular-nums; }
+.std-grid b { width: 100%; padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid rgba(184, 144, 63, .35); font-size: .78rem; font-weight: 600; color: var(--rose); }
+.std-grid > span { display: grid; place-items: center; height: 40px; font-size: clamp(.95rem, 3.8vw, 1.15rem); }
+.std-day { position: relative; display: grid; place-items: center; width: clamp(40px, 12vw, 52px); aspect-ratio: 1; padding: 0; border: 0; background: none; font: inherit; color: #632346; cursor: pointer; }
+.std-day:focus-visible { outline: 2px solid var(--gold); border-radius: 50%; }
+.std-day svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: std-beat 2.4s ease-in-out 2.5s infinite; }
+.std-heart { position: absolute; inset: 0; pointer-events: none; }
+.std-grid > .std-special { position: relative; z-index: 2; }
+.std-fill { fill: var(--plum); filter: drop-shadow(0 4px 6px rgba(99, 35, 70, .4)); }
+.std-line { fill: none; stroke: #e8cf8f; stroke-width: 1.8; }
+.std-num { position: relative; font-weight: 700; }
+.date-spread .date-photo { position: relative; overflow: hidden; align-self: stretch; height: auto; min-height: 100%; }
+.date-spread .date-photo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: center; }
+.std-ring { position: absolute; inset: 4px; border: 1px solid var(--rose); border-radius: 50%; opacity: 0; animation: std-ripple 2.4s ease-out 2.5s infinite; }
+.std-ring-late { animation-delay: 3.7s; }
+.std-card time { display: block; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(184, 144, 63, .35); font-style: italic; font-size: 1.2rem; }
+
+.std-count { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 420px); margin: 26px 0; text-align: center; color: var(--plum); border-block: 1px solid rgba(184, 144, 63, .55); }
+.std-count div { padding: 14px 2px; overflow: hidden; }
+.std-count div + div { border-left: 1px solid rgba(184, 144, 63, .3); }
+.std-count strong { display: block; font-size: clamp(1.5rem, 7vw, 2.2rem); font-weight: 500; font-variant-numeric: lining-nums tabular-nums; }
+.std-count small { font-size: .78rem; opacity: .75; }
+.std-note { text-align: center; font-size: 1.4rem; color: var(--plum); }
+.date-spread .std-button { position: relative; min-height: 50px; justify-content: center; box-shadow: 0 0 0 4px rgba(232, 207, 143, .35), 0 14px 28px -14px var(--plum); }
+.std-burst { position: absolute; left: 50%; top: 50%; pointer-events: none; z-index: 3; }
+.std-burst i { position: absolute; margin: -7px; color: #c9a24a; font-style: normal; font-size: 13px; line-height: 1; }
+@keyframes std-twinkle { 50% { opacity: .65; transform: translateY(-14px) rotate(90deg); } }
+@keyframes std-beat { 0%, 40%, 100% { transform: scale(1); } 10%, 30% { transform: scale(1.12); } }
+@keyframes std-ripple { from { opacity: .8; transform: scale(.7); } to { opacity: 0; transform: scale(1.5); } }
+@media (max-width: 800px) { .date-spread .date-photo { min-height: 0; aspect-ratio: 4 / 5; max-height: 70svh; width: 100%; } }
+@media (max-width: 600px) { .date-spread .std-button { width: min(100%, 320px); } }
+@media (prefers-reduced-motion: reduce) { .std-day svg, .std-ring { animation: none; } }
+`;
