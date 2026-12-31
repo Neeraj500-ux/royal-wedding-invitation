@@ -19,6 +19,7 @@ const curtainCss = `
 
 /* Poori width, side me koi gap nahi. z-index aapke opening.css wala hi rahega */
 .opening .curtain {
+  --folds: 10; /* silk ki silvaton ki ginti */
   position: absolute;
   inset: 0;
   width: 100%;
@@ -53,6 +54,70 @@ const curtainCss = `
   object-position: center bottom; /* lace hamesha dikhegi */
 }
 
+/* Silk folds: poore parde par ek jaisi, strips ke jod par nahi tootti */
+.curtain-strip::after,
+.curtain-valance::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    90deg,
+    rgba(70, 25, 80, 0.24) 0%,
+    rgba(70, 25, 80, 0.08) 22%,
+    rgba(255, 245, 250, 0.10) 38%,
+    rgba(255, 250, 252, 0.34) 50%,
+    rgba(255, 245, 250, 0.10) 62%,
+    rgba(70, 25, 80, 0.08) 78%,
+    rgba(70, 25, 80, 0.24) 100%
+  );
+  background-size: calc(100cqw / var(--folds)) 100%;
+}
+
+.curtain-strip::after {
+  left: calc(var(--i) * -100cqw / var(--n));
+  right: auto;
+  width: 100cqw;
+}
+
+/* Effect sirf kapde par dikhe, lace ke khaali hisson par nahi */
+.curtain-strip::after,
+.curtain-valance::before,
+.curtain-valance::after {
+  -webkit-mask: url("images/curtain.webp") center bottom / cover no-repeat;
+  mask: url("images/curtain.webp") center bottom / cover no-repeat;
+}
+
+/* Silk ki chalti hui chamak */
+.silk-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.silk-sheen::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 60%;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 240, 248, 0.12) 38%,
+    rgba(255, 255, 255, 0.32) 50%,
+    rgba(255, 240, 248, 0.12) 62%,
+    transparent 80%
+  );
+  animation: silk-glide 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes silk-glide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(170%); }
+}
+
 /* Upar ki jhalar: usi parde ki lace wala hissa */
 .curtain-valance {
   position: absolute;
@@ -77,6 +142,7 @@ const curtainCss = `
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: linear-gradient(rgba(80, 40, 85, 0.35), transparent 60%);
 }
 
@@ -87,8 +153,18 @@ const curtainCss = `
 }
 
 @media (max-width: 600px) {
+  .opening .curtain {
+    --folds: 5;
+  }
+
   .opening .cover-copy {
     padding-inline: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .silk-sheen {
+    display: none;
   }
 }
 `;
@@ -158,6 +234,8 @@ export default function OpeningScreen({ onDone }) {
       // Darwaze khulte hi lehar tez, phir dheere dheere shaant
       .to(wave.current, { strength: 0.026, duration: 0.6, ease: 'sine.out' }, 1.6)
       .to(wave.current, { strength: 0.008, duration: 1.8, ease: 'sine.inOut' }, 2.4)
+      // Parda uthne se pehle chamak dheere se gayab
+      .to(find('.silk-sheen'), { opacity: 0, duration: 0.5 }, 2.5)
       // Parda beech se pehle uthta hai, kinare thoda peeche aate hain
       .to(strips, {
         yPercent: -108,
@@ -177,6 +255,7 @@ export default function OpeningScreen({ onDone }) {
             <img src="images/curtain.webp" alt="" />
           </div>
         ))}
+        <div className="silk-sheen" />
         <div className="curtain-valance">
           <img src="images/curtain.webp" alt="" />
         </div>
