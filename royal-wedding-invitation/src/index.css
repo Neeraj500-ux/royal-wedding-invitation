@@ -106,28 +106,24 @@ img { max-width: 100%; }
   z-index: 12;
   bottom: max(var(--edge), env(safe-area-inset-bottom));
 }
-.music { left: max(var(--edge), env(safe-area-inset-left)); display: flex; align-items: center; gap: 10px; }
-.nav, .skip { right: max(var(--edge), env(safe-area-inset-right)); }
-.pearl-button, .skip, .nav nav, .music [role=alert] {
+.nav { right: max(var(--edge), env(safe-area-inset-right)); }
+.pearl-button, .nav nav {
   color: var(--ink);
   background: rgb(255 246 243 / .87);
   border: 1px solid #fff7eec9;
   backdrop-filter: blur(12px);
   box-shadow: 0 4px 18px #3d08202b, inset 0 0 0 2px #fff7ee55;
 }
-.music [role=alert] { padding: 8px; }
-.pearl-button, .skip {
+.pearl-button {
   display: flex;
   justify-content: center;
   align-items: center;
   border-radius: 50px;
+  width: 46px;
   height: 46px;
   transition: transform .4s var(--ease), background .3s;
 }
-.pearl-button { width: 46px; }
-.skip { padding: 0 21px; gap: .7em; font-size: 18px; font-weight: 600; font-style: italic; }
-.skip svg { transition: transform .4s var(--ease); }
-.pearl-button:active, .skip:active { transform: scale(.93); }
+.pearl-button:active { transform: scale(.93); }
 .nav nav {
   display: grid;
   position: absolute;
@@ -153,8 +149,8 @@ img { max-width: 100%; }
   font: 500 13px var(--sans);
 }
 @media (hover:hover) {
-  .pearl-button:hover, .skip:hover { transform: translateY(-3px); background: #fff6f3; }
-  .skip:hover svg, .nav a:hover { transform: translateX(4px); }
+  .pearl-button:hover { transform: translateY(-3px); background: #fff6f3; }
+  .nav a:hover { transform: translateX(4px); }
 }
 .petals { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .petals i {
@@ -187,9 +183,7 @@ img { max-width: 100%; }
   100% { transform: translateX(28px) rotateX(185deg) rotateZ(95deg); }
 }
 @media (max-width: 600px) {
-  .skip { font-size: 16px; padding: 0 14px; gap: 6px; }
-  .pearl-button, .skip { height: 42px; }
-  .pearl-button { width: 42px; }
+  .pearl-button { width: 42px; height: 42px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }

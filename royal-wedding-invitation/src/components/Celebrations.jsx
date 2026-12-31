@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MapPin, RotateCcw } from 'lucide-react';
 import details from '../data/weddingDetails';
 import { reveal } from '../animations/reveal';
 import { DateLine, Divider, Names } from './Ornaments';
@@ -132,6 +132,22 @@ export default function Celebrations({ onReplay }) {
             ))}
           </motion.div>
         </div>
+        <motion.div className="location" {...reveal}>
+          <motion.a className="location-btn" target="_blank" rel="noopener noreferrer"
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(events[active].mapQuery || events[active].venue)}`}
+            aria-label={`Open ${events[active].venue} in Google Maps`}
+            whileHover={reduced ? undefined : { scale: 1.05, y: -3 }}
+            whileTap={reduced ? undefined : { scale: 0.95 }}>
+            <span className="location-pin" aria-hidden="true"><MapPin size={20} /></span>
+            <span className="location-text">
+              View location
+              <motion.small key={active} initial={reduced ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}>
+                {events[active].venue}
+              </motion.small>
+            </span>
+          </motion.a>
+        </motion.div>
       </section>
       <footer className="finale">
         <Ambient petals={6} motes={10} />
@@ -178,10 +194,10 @@ const css = `
   .ambient * { animation: none !important; }
 }
 .events .program > * { min-width: 0; }
-.events .arch { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 4 / 5; width: 100%; border-radius: 999px 999px 18px 18px; touch-action: pan-y; user-select: none; cursor: grab; box-shadow: 0 0 0 1px #c9a24a, 0 24px 50px -24px rgba(60, 18, 40, .55); }
+.events .arch { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 4 / 5; width: 100%; border-radius: 999px 999px 18px 18px; touch-action: pan-y; user-select: none; cursor: grab; box-shadow: 0 0 0 1px #c9a24a, 0 24px 50px -24px rgba(60, 18, 40, .55); animation: arch-glow 4s ease-in-out infinite; }
 .events .arch:active { cursor: grabbing; }
 .events .arch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; scale: 1.12; transition: opacity .9s ease, scale 1.8s cubic-bezier(.2, .7, .2, 1); }
-.events .arch img.current { opacity: 1; scale: 1; }
+.events .arch img.current { opacity: 1; scale: 1; animation: ken-burns 9s ease-in-out infinite alternate; }
 .events .arch::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top, rgba(60, 18, 40, .75), transparent 38%); }
 .events .arch.loading::before { content: ''; position: absolute; inset: 0; z-index: 2; background: linear-gradient(110deg, #3c1228 35%, #6a2b4a 50%, #3c1228 65%) 0 0 / 250% 100%; animation: event-shimmer 1.4s linear infinite; }
 .events .arch p { position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 18px; margin: 0; text-align: center; color: #fff4df; }
@@ -198,16 +214,28 @@ const css = `
 .events .agenda-arrow { flex-shrink: 0; transition: translate .3s; }
 .events .agenda button:hover .agenda-arrow, .events .agenda button[aria-pressed="true"] .agenda-arrow { translate: 5px 0; }
 .events .event-info { min-width: 0; overflow-wrap: anywhere; }
+.events .location { display: flex; justify-content: center; margin-top: 40px; padding: 0 16px; }
+.events .location-btn { display: inline-flex; align-items: center; gap: 14px; box-sizing: border-box; max-width: 100%; min-height: 60px; padding: 8px 28px 8px 10px; border: 1px solid #c9a24a; border-radius: 999px; color: #fff4df; text-align: left; text-decoration: none; background: linear-gradient(110deg, #5a1230 40%, #9b3b62 50%, #5a1230 60%) 0 0 / 250% 100%; box-shadow: 0 16px 30px -12px rgba(60, 18, 40, .6); animation: event-shimmer 3.5s linear infinite; }
+.events .location-btn:focus-visible { outline: 2px solid #c9a24a; outline-offset: 3px; }
+.events .location-pin { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #f6dc8b; color: #5a1230; }
+.events .location-pin::after { content: ''; position: absolute; inset: 0; border: 2px solid #f6dc8b; border-radius: 50%; animation: pin-ring 1.8s ease-out infinite; }
+.events .location-pin svg { animation: pin-bounce 1.2s ease-in-out infinite; }
+.events .location-text { min-width: 0; overflow-wrap: anywhere; }
+.events .location-text small { display: block; opacity: .8; }
+@keyframes pin-ring { from { opacity: .9; } to { opacity: 0; transform: scale(1.7); } }
+@keyframes pin-bounce { 50% { translate: 0 -5px; } }
 .events button:focus-visible, .events .arch:focus-visible, .finale button:focus-visible { outline: 2px solid #c9a24a; outline-offset: 3px; }
 .finale .text-link { min-height: 44px; }
 .finale .text-link svg { transition: rotate .6s cubic-bezier(.2, .7, .2, 1); }
 .finale .text-link:hover svg { rotate: -360deg; }
 @keyframes event-shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@keyframes arch-glow { 50% { box-shadow: 0 0 0 3px #e8c673, 0 0 32px rgba(232, 184, 79, .55); } }
+@keyframes ken-burns { to { transform: scale(1.09); } }
 @media (max-width: 800px) {
   .events .program { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .events .gallery { width: 100%; max-width: 440px; margin-inline: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .events *, .events *::before, .finale * { animation: none !important; transition: none !important; }
+  .events *, .events *::before, .events *::after, .finale * { animation: none !important; transition: none !important; }
 }
 `;
